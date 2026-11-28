@@ -2,222 +2,202 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>קודש הקודשים</title>
-<style>
-:root{
-  --gold:#d4af6a;
-  --gold-bright:#f4d98e;
-  --bg1:#05070d;
-  --bg2:#0d1420;
-  --glass:rgba(255,255,255,0.06);
-  --glass-border:rgba(255,255,255,0.12);
-}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html,body{height:100%;overflow:hidden;background:var(--bg1);font-family:'Segoe UI',sans-serif;}
-#stars{position:fixed;inset:0;background:radial-gradient(circle at 50% 30%,var(--bg2),var(--bg1) 80%);z-index:0;}
-.star{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;opacity:0.5;}
-
-#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#eee;}
-
-#status{
-  position:absolute;top:6%;left:50%;transform:translateX(-50%);
-  font-size:14px;color:var(--gold);opacity:0.8;text-align:center;
-  letter-spacing:1px;
-}
-
-#distance{
-  position:absolute;bottom:8%;left:50%;transform:translateX(-50%);
-  text-align:center;
-}
-#distance .km{font-size:28px;font-weight:600;color:var(--gold-bright);}
-#distance .label{font-size:12px;color:#999;margin-top:2px;}
-
-/* ---------- FLAT MODE (compass disk) ---------- */
-#flatCompass{
-  width:78vw;max-width:340px;aspect-ratio:1/1;border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,0.08),transparent 60%),var(--glass);
-  border:1px solid var(--glass-border);
-  backdrop-filter:blur(14px);
-  box-shadow:0 0 60px rgba(212,175,106,0.08), inset 0 0 40px rgba(0,0,0,0.4);
-  display:flex;align-items:center;justify-content:center;position:relative;
-  transition:opacity .4s ease, transform .4s ease;
-}
-#flatCompass .ring{
-  position:absolute;inset:6%;border-radius:50%;
-  border:1px solid rgba(212,175,106,0.25);
-}
-#flatDial{
-  width:88%;height:88%;border-radius:50%;position:relative;
-  transition:transform .15s ease-out;
-}
-#flatArrow{
-  position:absolute;top:4%;left:50%;transform:translateX(-50%);
-  width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;
-  border-bottom:26px solid var(--gold-bright);
-  filter:drop-shadow(0 0 8px rgba(244,217,142,0.7));
-}
-#flatDial::after{
-  content:"בית המקדש";position:absolute;top:16%;left:50%;transform:translateX(-50%);
-  font-size:11px;color:var(--gold);white-space:nowrap;letter-spacing:1px;
-}
-#flatCenter{
-  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
-  width:14px;height:14px;border-radius:50%;background:var(--gold-bright);
-  box-shadow:0 0 20px rgba(244,217,142,0.8);
-}
-
-/* ---------- UPRIGHT MODE (AR 3D tilted dish) ---------- */
-#uprightView{
-  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  opacity:0;pointer-events:none;transition:opacity .4s ease;
-  perspective:900px;
-}
-#arStage{
-  width:64vw;max-width:280px;aspect-ratio:1/1;position:relative;
-  transform-style:preserve-3d;
-  transform:rotateX(48deg);
-}
-#arGlass{
-  position:absolute;inset:0;border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,0.1),transparent 60%),var(--glass);
-  border:1px solid var(--glass-border);
-  backdrop-filter:blur(16px);
-  box-shadow:0 0 80px rgba(212,175,106,0.12), inset 0 0 50px rgba(0,0,0,0.5);
-  transform:translateZ(0px);
-}
-#arRing1{
-  position:absolute;inset:8%;border-radius:50%;
-  border:1px solid rgba(212,175,106,0.3);
-  transform:translateZ(10px);
-}
-#arRing2{
-  position:absolute;inset:20%;border-radius:50%;
-  border:1px solid rgba(212,175,106,0.5);
-  background:radial-gradient(circle,rgba(212,175,106,0.06),transparent 70%);
-  transform:translateZ(20px);
-}
-#arWall{
-  position:absolute;inset:0;border-radius:50%;
-  background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.55) 100%);
-  transform:translateZ(-6px);
-  box-shadow:0 30px 40px -10px rgba(0,0,0,0.6);
-}
-#arArrow{
-  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  transform:translateZ(34px);
-  transition:transform .15s ease-out;
-}
-#arArrowInner{
-  width:38%;height:38%;
-  transform:rotateX(-48deg);
-}
-#arArrowInner svg{width:100%;height:100%;filter:drop-shadow(0 8px 10px rgba(0,0,0,0.5)) drop-shadow(0 0 14px rgba(244,217,142,0.6));}
-
-#directionHint{
-  position:absolute;top:13%;left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:8px;
-  font-size:22px;font-weight:700;color:var(--gold-bright);
-  letter-spacing:0.5px;transition:color .3s ease;
-}
-#hintArrow{font-size:26px;line-height:1;transition:transform .2s ease;}
-#foundBadge{
-  position:absolute;top:12%;left:50%;transform:translateX(-50%) scale(0.7);
-  font-size:22px;font-weight:800;color:#5adc8c;white-space:nowrap;
-  opacity:0;transition:opacity .2s ease, transform .2s ease;
-  text-shadow:0 0 30px rgba(90,220,140,1);
-  z-index:5;
-}
-.on-target #directionHint{opacity:0;}
-.on-target #foundBadge{opacity:1;transform:translateX(-50%) scale(1);}
-
-#flashOverlay{
-  position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;
-  background:radial-gradient(circle at 50% 45%,rgba(90,220,140,0.35),transparent 65%);
-  transition:opacity .3s ease;
-}
-.on-target #flashOverlay{opacity:1;animation:flashPulse 1s infinite;}
-@keyframes flashPulse{
-  0%{opacity:0.5;} 50%{opacity:1;} 100%{opacity:0.5;}
-}
-
-#invertBtn{
-  position:absolute;bottom:3%;left:50%;transform:translateX(-50%);
-  background:var(--glass);border:1px solid var(--glass-border);color:#999;
-  font-size:11px;padding:6px 14px;border-radius:20px;
-  backdrop-filter:blur(8px);z-index:5;
-}
-#invertBtn.active{color:var(--gold-bright);border-color:var(--gold);}
-
-.on-target #flatCompass{
-  animation:pulseGreenBg 1s infinite;
-}
-.on-target #arStage #arGlass{
-  animation:pulseGreenBg 1s infinite;
-}
-@keyframes pulseGreenBg{
-  0%{box-shadow:0 0 40px rgba(80,220,140,0.5), inset 0 0 60px rgba(80,220,140,0.15);}
-  50%{box-shadow:0 0 90px rgba(80,220,140,0.9), inset 0 0 90px rgba(80,220,140,0.3);}
-  100%{box-shadow:0 0 40px rgba(80,220,140,0.5), inset 0 0 60px rgba(80,220,140,0.15);}
-}
-.on-target #flatCenter{
-  background:#5adc8c !important;
-  box-shadow:0 0 30px rgba(90,220,140,1) !important;
-}
-.on-target #arArrowInner svg,.on-target #flatArrow{
-  filter:drop-shadow(0 0 20px rgba(90,220,140,1)) !important;
-}
-.on-target #flatArrow{
-  border-bottom-color:#5adc8c !important;
-}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="stars"></div>
-<div id="app">
-  <div id="status">מאתר מיקום...</div>
-  <div id="debugRow" style="position:absolute;top:2%;left:2%;font-size:11px;color:#0f0;background:rgba(0,0,0,0.6);padding:4px 8px;border-radius:6px;z-index:99;direction:ltr;text-align:left;"></div>
-  <div id="directionHint"><span id="hintArrow"></span><span id="hintDeg"></span></div>
-  <div id="foundBadge">✓ זהו הכיוון!</div>
-  <button id="invertBtn" onclick="toggleInvert()">↔ היפוך כיוון</button>
-  <div id="flashOverlay"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-menorah" viewBox="0 0 64 64">
+      <g fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M32 19v31"/>
+        <path d="M11 19a21 21 0 0 0 42 0"/>
+        <path d="M18 19a14 14 0 0 0 28 0"/>
+        <path d="M25 19a7 7 0 0 0 14 0"/>
+        <path d="M26 51h12M21 57h22"/>
+      </g>
+      <g fill="currentColor">
+        <path d="M11 7q3.4 4.6 0 9q-3.4-4.4 0-9z"/>
+        <path d="M18 7q3.4 4.6 0 9q-3.4-4.4 0-9z"/>
+        <path d="M25 7q3.4 4.6 0 9q-3.4-4.4 0-9z"/>
+        <path d="M32 6q3.8 5 0 10q-3.8-5 0-10z"/>
+        <path d="M39 7q3.4 4.6 0 9q-3.4-4.4 0-9z"/>
+        <path d="M46 7q3.4 4.6 0 9q-3.4-4.4 0-9z"/>
+        <path d="M53 7q3.4 4.6 0 9q-3.4-4.4 0-9z"/>
+      </g>
+    </symbol>
+    <symbol id="i-cw" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M20 12a8 8 0 1 1-2.35-5.65M20 4v4.5h-4.5"/></symbol>
+    <symbol id="i-ccw" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 1 0 2.35-5.65M4 4v4.5h4.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 7h14M5 12h14M5 17h9"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4" fill="currentColor"/></symbol>
+    <symbol id="i-pin-off" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11zM4 4l16 16"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3.5l9.5 16.5h-19z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 10v4.5"/><circle cx="12" cy="17.3" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-infinity" viewBox="0 0 48 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M24 12c-4-5-7.5-7.5-11-7.5a7.5 7.5 0 0 0 0 15c3.5 0 7-2.5 11-7.5s7.5-7.5 11-7.5a7.5 7.5 0 0 1 0 15c-3.5 0-7-2.5-11-7.5z"/></symbol>
+    <symbol id="i-sensor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 5.5l2.2 6.5h-4.4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 19L19 5"/></symbol>
+    <symbol id="i-magnet" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M6 4h4v8a2 2 0 0 0 4 0V4h4v8a6 6 0 0 1-12 0z"/><path stroke="currentColor" stroke-width="2" d="M6 8h4M14 8h4"/></symbol>
+    <symbol id="i-phone-flat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 15l8-4.5 8 4.5-8 4.5z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 3v5M10 6l2 2 2-2"/></symbol>
+    <symbol id="i-phone-up" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="15" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 21h16"/></symbol>
+  </defs>
+</svg>
 
-  <div id="flatCompass">
-    <div class="ring"></div>
-    <div id="flatArrow"></div>
-    <div id="flatDial">
-      <div id="flatCenter"></div>
+<div id="sky" aria-hidden="true"></div>
+<div id="glow" aria-hidden="true"></div>
+<div id="flash" aria-hidden="true"></div>
+
+<main id="app" class="booting no-location">
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="תפריט, הגדרות ומידע">
+      <svg><use href="#i-menu"/></svg>
+    </button>
+    <div class="brand">
+      <div class="brand-title">קודש הקודשים</div>
+      <div class="brand-sub">מצפן לכיוון התפילה</div>
     </div>
-  </div>
+    <div id="gpsChip" class="chip" role="status" aria-live="polite">
+      <span class="chip-dot"></span><span id="gpsText">מאתר…</span>
+    </div>
+  </header>
 
-  <div id="uprightView">
-    <div id="arStage">
-      <div id="arWall"></div>
-      <div id="arGlass"></div>
-      <div id="arRing1"></div>
-      <div id="arRing2"></div>
-      <div id="arArrow">
-        <div id="arArrowInner">
-          <svg viewBox="0 0 100 100">
+  <section id="guide">
+    <div id="guideMain">
+      <svg class="guide-icon" id="guideIcon" aria-hidden="true"><use href="#i-cw"/></svg>
+      <span id="guideText">מאתר מיקום…</span>
+    </div>
+    <div id="guideSub">החזיקו את הטלפון שטוח, או זקוף מולכם</div>
+  </section>
+
+  <section id="stageWrap">
+    <div id="banner" class="banner" role="alert" hidden>
+      <svg class="banner-icon" id="bannerIcon" aria-hidden="true"><use href="#i-infinity"/></svg>
+      <div class="banner-body">
+        <div class="banner-title" id="bannerTitle"></div>
+        <div class="banner-text" id="bannerText"></div>
+      </div>
+      <button class="banner-action" id="bannerAction" type="button" hidden></button>
+      <button class="banner-close" id="bannerClose" type="button" aria-label="הסתרת ההודעה"><svg><use href="#i-close"/></svg></button>
+    </div>
+
+    <div id="stage" role="img" aria-label="מצפן">
+      <div id="gimbal">
+        <div id="face"><svg id="faceSvg" viewBox="0 0 1000 1000" aria-hidden="true"></svg></div>
+        <div id="cardinals" aria-hidden="true">
+          <span class="cardinal north" data-angle="0">צ</span>
+          <span class="cardinal" data-angle="90">מז</span>
+          <span class="cardinal" data-angle="180">ד</span>
+          <span class="cardinal" data-angle="270">מע</span>
+        </div>
+        <div id="lubber" aria-hidden="true"></div>
+        <div id="needle" aria-hidden="true">
+          <svg viewBox="0 0 1000 1000">
             <defs>
-              <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#f4d98e"/>
-                <stop offset="100%" stop-color="#b4863f"/>
-              </linearGradient>
+              <filter id="needleBlur" x="-50%" y="-10%" width="200%" height="120%"><feGaussianBlur stdDeviation="9"/></filter>
             </defs>
-            <polygon points="50,8 72,60 50,46 28,60" fill="url(#g1)"/>
+            <path class="needle-glow" d="M500 168L527 500L500 545L473 500Z" filter="url(#needleBlur)"/>
+            <path class="needle-tail" d="M500 610L486 515H514Z"/>
+            <path class="needle-lit" d="M500 168L473 500L500 540Z"/>
+            <path class="needle-shade" d="M500 168L527 500L500 540Z"/>
+            <circle class="needle-tip" cx="500" cy="176" r="6"/>
           </svg>
+        </div>
+        <div id="hub" aria-hidden="true"></div>
+        <div id="beam" aria-hidden="true"></div>
+        <div id="target" aria-hidden="true">
+          <div class="ripple"></div>
+          <div class="badge"><svg><use href="#i-menorah"/></svg></div>
         </div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <div id="distance">
-    <div class="km" id="distKm">--</div>
-    <div class="label">מרחק לקודש הקודשים</div>
+  <section id="stats" aria-label="נתונים">
+    <div class="stat">
+      <div class="stat-value" id="statDistance">—</div>
+      <div class="stat-unit" id="statDistanceUnit">&nbsp;</div>
+      <div class="stat-label">מרחק</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="statBearing">—</div>
+      <div class="stat-unit" id="statBearingName">&nbsp;</div>
+      <div class="stat-label">כיוון היעד</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="statHeading">—</div>
+      <div class="stat-unit" id="statHeadingName">&nbsp;</div>
+      <div class="stat-label">הכיוון שלך</div>
+    </div>
+  </section>
+
+  <section id="notice" class="notice" hidden>
+    <svg class="notice-icon" id="noticeIcon" aria-hidden="true"><use href="#i-pin"/></svg>
+    <div class="notice-title" id="noticeTitle"></div>
+    <div class="notice-text" id="noticeText"></div>
+    <button class="btn-primary" id="noticeBtn" type="button"></button>
+  </section>
+
+  <footer id="hint">
+    <svg class="hint-icon" id="hintIcon" aria-hidden="true"><use href="#i-phone-up"/></svg>
+    <span id="hintText">אפשר גם להרים את הטלפון מולכם</span>
+  </footer>
+
+  <pre id="diag" hidden></pre>
+  <div id="announcer" class="sr-only" aria-live="polite"></div>
+</main>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-backdrop" id="sheetBackdrop"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <div class="sheet-logo"><svg><use href="#i-menorah"/></svg></div>
+      <div>
+        <div class="sheet-title" id="sheetTitle">קודש הקודשים</div>
+        <div class="sheet-sub">מצפן לכיוון התפילה · <span id="appVersion"></span></div>
+      </div>
+      <button class="icon-btn sheet-close" id="sheetClose" type="button" aria-label="סגירה"><svg><use href="#i-close"/></svg></button>
+    </div>
+
+    <div class="sheet-body">
+      <h2>הגדרות</h2>
+      <label class="toggle">
+        <span class="toggle-text">
+          <span class="toggle-title">רטט כשמגיעים לכיוון</span>
+          <span class="toggle-desc">אפשר למצוא את הכיוון גם בלי להסתכל על המסך</span>
+        </span>
+        <input type="checkbox" id="optHaptics">
+        <span class="toggle-switch" aria-hidden="true"></span>
+      </label>
+      <label class="toggle">
+        <span class="toggle-text">
+          <span class="toggle-title">נתוני חיישנים</span>
+          <span class="toggle-desc">מציג ערכים גולמיים לבדיקת דיוק</span>
+        </span>
+        <input type="checkbox" id="optDiag">
+        <span class="toggle-switch" aria-hidden="true"></span>
+      </label>
+
+      <h2>לדיוק מרבי</h2>
+      <ul class="tips">
+        <li><svg><use href="#i-infinity"/></svg><span><b>כיול</b> — הזיזו את הטלפון באוויר בתנועת ∞ (שמונה שוכבת) כמה פעמים, עד שהאזהרה נעלמת.</span></li>
+        <li><svg><use href="#i-magnet"/></svg><span><b>הפרעות</b> — התרחקו ממתכות, מגנטים, רמקולים ומכשירים חשמליים. כיסוי עם מגנט או מחזיק מגנטי לרכב משבשים את המצפן.</span></li>
+        <li><svg><use href="#i-phone-up"/></svg><span><b>כל אחיזה</b> — אפשר להחזיק את הטלפון שטוח, או זקוף מולכם כמו במצלמה. המצפן מתאים את עצמו.</span></li>
+        <li><svg><use href="#i-pin"/></svg><span><b>מיקום</b> — בתוך ירושלים הכיוון רגיש לדיוק המיקום. כדאי לאשר מיקום מדויק ולעמוד ליד חלון.</span></li>
+      </ul>
+
+      <h2>איך זה עובד</h2>
+      <p>הכיוון מחושב מהמיקום שלכם אל אבן השתייה בהר הבית (<span dir="ltr">31.7779°</span> צפון, <span dir="ltr">35.2354°</span> מזרח), לפי המסלול הקצר ביותר על פני כדור הארץ, ומתוקן לסטייה המגנטית במקום שבו אתם נמצאים.</p>
+      <p class="source">על פי ברכות ל ע״א ושולחן ערוך אורח חיים צד, א: המתפלל בחוץ לארץ מכוון את לבו כנגד ארץ ישראל, בארץ ישראל — כנגד ירושלים, בירושלים — כנגד בית המקדש, ובמקדש — כנגד בית קודשי הקודשים.</p>
+
+      <h2>פרטיות</h2>
+      <p>האפליקציה פועלת ללא חיבור לאינטרנט. המיקום משמש רק לחישוב הכיוון — הוא אינו נשמר ואינו נשלח לשום מקום.</p>
+    </div>
   </div>
 </div>
 
+<script src="geo.js"></script>
 <script src="compass.js"></script>
 </body>
 </html>

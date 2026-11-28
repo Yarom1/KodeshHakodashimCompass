@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ '**' ]
   workflow_dispatch:
 
 jobs:
@@ -14,12 +14,24 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Setup Gradle wrapper
-        run: gradle wrapper --gradle-version 8.7
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
+          cache: 'gradle'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compass math tests (Kotlin)
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Page logic tests (JavaScript)
+        run: node --test app/src/test/js/*.test.js
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: kodesh-compass-debug
           path: app/build/outputs/apk/debug/*.apk
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: app/build/reports/
