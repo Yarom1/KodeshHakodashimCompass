@@ -366,9 +366,11 @@ svg { display: block; }
 
 /* ===================================================================== stats & notice */
 #stats, .notice {
-  background: var(--glass);
+  /* opaque enough that the stars behind do not read as stray marks between the numbers */
+  background: linear-gradient(180deg, rgba(22, 32, 54, 0.88), rgba(11, 17, 31, 0.9));
   border: 1px solid var(--hairline);
   border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
 }
 #stats {
   display: grid;
