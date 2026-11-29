@@ -1,4 +1,5 @@
 <resources>
-    <color name="background">#05070D</color>
-    <color name="gold">#D9B56A</color>
+    <!-- Window colour behind the page; values-night holds the dark one. -->
+    <color name="background">#EFE7D8</color>
+    <color name="gold">#946B22</color>
 </resources>

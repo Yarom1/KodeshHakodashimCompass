@@ -171,6 +171,12 @@
 
   function onApp(a) {
     state.app = a;
+    if (a.themeMode) {
+      theme.mode = a.themeMode;
+      theme.systemDark = !!a.systemDark;
+      if (!!a.dark !== theme.dark || el.root.getAttribute('data-theme') === null) applyTheme(!!a.dark);
+      else syncThemeControl();
+    }
     if (a.fontScale > 0) el.root.style.setProperty('--tz', String(G.clamp(a.fontScale, 0.85, 1.6)));
     // No magnetometer: show a still, north-up dial so the target bearing can be used with a real compass.
     if (a.sensor === 'none' && !state.raw) onOrientation(0, 0, 0, 1);
@@ -215,12 +221,11 @@
     var p = [];
     p.push('<defs>' +
       '<radialGradient id="gDisc" cx="50%" cy="40%" r="62%">' +
-      '<stop offset="0%" stop-color="#1d2c4b" stop-opacity="0.92"/>' +
-      '<stop offset="68%" stop-color="#0c1528" stop-opacity="0.9"/>' +
-      '<stop offset="100%" stop-color="#070b16" stop-opacity="0.96"/></radialGradient>' +
+      '<stop offset="0%" class="g-disc-a"/><stop offset="68%" class="g-disc-b"/>' +
+      '<stop offset="100%" class="g-disc-c"/></radialGradient>' +
       '<linearGradient id="gBezel" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0%" stop-color="#f7e3a8"/><stop offset="45%" stop-color="#9c7a3d"/>' +
-      '<stop offset="100%" stop-color="#efd38c"/></linearGradient>' +
+      '<stop offset="0%" class="g-bezel-a"/><stop offset="45%" class="g-bezel-b"/>' +
+      '<stop offset="100%" class="g-bezel-c"/></linearGradient>' +
       '</defs>');
     p.push('<circle class="f-disc" cx="500" cy="500" r="372"/>');
     p.push('<circle class="f-bezel" cx="500" cy="500" r="372"/>');
@@ -258,8 +263,18 @@
     if (zone) zone.setAttribute('transform', 'rotate(' + f1(b) + ' 500 500)');
   }
 
-  // ------------------------------------------------------------------ starry sky (painted once)
+  // ------------------------------------------------------------------ sky (stars in the dark theme only)
+  var starsUrl = null;
   function paintSky() {
+    if (theme.dark) {
+      if (!starsUrl) starsUrl = makeStars();
+      el.sky.style.backgroundImage = starsUrl + ', var(--sky)';
+    } else {
+      el.sky.style.backgroundImage = 'var(--sky)';
+    }
+  }
+
+  function makeStars() {
     var w = Math.max(320, window.innerWidth), h = Math.max(480, window.innerHeight);
     var seed = 7;
     function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
@@ -270,8 +285,60 @@
         '" fill="#fff" fill-opacity="' + o.toFixed(2) + '"/>');
     }
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' + dots.join('') + '</svg>';
-    el.sky.style.backgroundImage = 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '"), ' +
-      'radial-gradient(130% 85% at 50% 40%, #13213d 0%, #0a1322 46%, #04060c 100%)';
+    return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")';
+  }
+
+  // ------------------------------------------------------------------ appearance (dark / light / system)
+  // The native side owns the choice (it also colours the system bars and the window behind the page)
+  // and reports the effective theme in KC.app; outside the app the choice lives in localStorage.
+  var theme = {
+    mode: 'system',
+    systemDark: true,
+    dark: el.root.getAttribute('data-theme') !== 'light'
+  };
+
+  function applyTheme(dark) {
+    theme.dark = !!dark;
+    el.root.setAttribute('data-theme', theme.dark ? 'dark' : 'light');
+    paintSky();
+    syncThemeControl();
+  }
+
+  function syncThemeControl() {
+    for (var i = 0; i < themeInputs.length; i++) themeInputs[i].checked = themeInputs[i].value === theme.mode;
+  }
+
+  function chooseTheme(mode) {
+    theme.mode = mode;
+    applyTheme(mode === 'dark' || (mode === 'system' && theme.systemDark));
+    if (Native) {
+      callNative('setThemeMode', mode);
+    } else {
+      try { window.localStorage.setItem('kc.theme', mode); } catch (e) { /* ignore */ }
+    }
+  }
+
+  var themeInputs = [].slice.call(document.querySelectorAll('input[name="theme"]'));
+
+  function bindTheme() {
+    if (!Native) {
+      // Browser preview: follow the stored choice and the OS setting.
+      try { theme.mode = window.localStorage.getItem('kc.theme') || 'system'; } catch (e) { theme.mode = 'system'; }
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      theme.systemDark = mq ? mq.matches : true;
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function (e) {
+          theme.systemDark = e.matches;
+          if (theme.mode === 'system') applyTheme(e.matches);
+        });
+      }
+    }
+    themeInputs.forEach(function (input) {
+      input.addEventListener('change', function () {
+        if (input.checked) { callNative('vibrate', 'tick'); chooseTheme(input.value); }
+      });
+    });
+    syncThemeControl();
   }
 
   // ------------------------------------------------------------------ layout
@@ -677,6 +744,7 @@
       el.banner.hidden = true;
     });
     bindThresholds();
+    bindTheme();
     el.optHaptics.checked = settings.haptics;
     el.optDiag.checked = settings.diag;
     el.diag.hidden = !settings.diag;
@@ -739,7 +807,7 @@
     /** For tests and diagnostics. */
     debug: function () {
       return {
-        shown: state.shown, onTarget: state.onTarget, arc: { side: arcSide, path: arcDrawn, hidden: el.arc.classList.contains('off') }, frozen: state.frozen, arrived: state.arrived,
+        shown: state.shown, onTarget: state.onTarget, theme: { mode: theme.mode, dark: theme.dark, systemDark: theme.systemDark }, arc: { side: arcSide, path: arcDrawn, hidden: el.arc.classList.contains('off') }, frozen: state.frozen, arrived: state.arrived,
         target: state.target, banner: state.banner, size: state.size, guide: lastGuideKey,
         notice: el.notice.hidden ? null : el.noticeTitle.textContent
       };

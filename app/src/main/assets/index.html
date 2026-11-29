@@ -3,8 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <title>קודש הקודשים</title>
+<script>
+  // Pick the theme before the first paint, so a light-mode user never sees a dark flash.
+  (function () {
+    var dark = true;
+    try {
+      if (window.Android && Android.isDarkTheme) {
+        dark = Android.isDarkTheme();
+      } else {
+        var mode = localStorage.getItem('kc.theme') || 'system';
+        var systemDark = !(window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+        dark = mode === 'dark' || (mode === 'system' && systemDark);
+      }
+    } catch (e) { /* keep dark */ }
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  })();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -40,6 +56,9 @@
     <symbol id="i-sensor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 5.5l2.2 6.5h-4.4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 19L19 5"/></symbol>
     <symbol id="i-magnet" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M6 4h4v8a2 2 0 0 0 4 0V4h4v8a6 6 0 0 1-12 0z"/><path stroke="currentColor" stroke-width="2" d="M6 8h4M14 8h4"/></symbol>
     <symbol id="i-phone-flat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 15l8-4.5 8 4.5-8 4.5z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 3v5M10 6l2 2 2-2"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></symbol>
     <symbol id="i-phone-up" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="15" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 21h16"/></symbol>
   </defs>
 </svg>
@@ -169,6 +188,15 @@
 
     <div class="sheet-body">
       <h2>הגדרות</h2>
+      <div class="toggle-text theme-title">
+        <span class="toggle-title">מראה</span>
+        <span class="toggle-desc">"לפי המכשיר" מתחלף אוטומטית כשהטלפון עובר בין מצב כהה לבהיר</span>
+      </div>
+      <div class="segmented" role="radiogroup" aria-label="מראה">
+        <label><input type="radio" name="theme" value="light"><span><svg aria-hidden="true"><use href="#i-sun"/></svg>בהיר</span></label>
+        <label><input type="radio" name="theme" value="dark"><span><svg aria-hidden="true"><use href="#i-moon"/></svg>כהה</span></label>
+        <label><input type="radio" name="theme" value="system"><span><svg aria-hidden="true"><use href="#i-auto"/></svg>לפי המכשיר</span></label>
+      </div>
       <label class="toggle">
         <span class="toggle-text">
           <span class="toggle-title">רטט כשמגיעים לכיוון</span>

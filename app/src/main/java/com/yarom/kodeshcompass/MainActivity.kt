@@ -8,7 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.hardware.GeomagneticField
 import android.location.Location
 import android.location.LocationManager
@@ -35,7 +37,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -44,6 +48,10 @@ import kotlin.math.roundToInt
  * Hosts the compass UI (HTML/CSS/JS in assets/) in a full-screen WebView and feeds it with
  * orientation, location and device state. All sensor math happens here in native code
  * (see [HeadingMath]); the page only smooths and draws.
+ *
+ * Appearance: the user picks dark, light or "system" in the page; the choice is stored here so the
+ * window background and the system bar icons match from the very first frame, and "system" follows
+ * the phone's dark mode live (uiMode is handled in onConfigurationChanged, without a restart).
  *
  * Native -> page calls (all on the global `KC` object defined by compass.js):
  *   KC.o(heading, tilt, screenRoll, quality)   ~50 times per second
@@ -95,13 +103,10 @@ class MainActivity : ComponentActivity(), OrientationTracker.Listener, LocationT
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        applySystemBars()
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(ColorDrawable(themeBackground()))
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
 
         haptics = Haptics(this)
         orientation = OrientationTracker(this, ::displayRotation, this)
@@ -141,6 +146,13 @@ class MainActivity : ComponentActivity(), OrientationTracker.Listener, LocationT
         super.onPause()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The phone switched between dark and light mode: follow it when the choice is "system".
+        applyTheme()
+        pushAppState()
+    }
+
     override fun onDestroy() {
         pageReady = false
         (webView.parent as? ViewGroup)?.removeView(webView)
@@ -162,7 +174,7 @@ class MainActivity : ComponentActivity(), OrientationTracker.Listener, LocationT
             .build()
 
         return WebView(this).apply {
-            setBackgroundColor(BACKGROUND)
+            setBackgroundColor(themeBackground())
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
@@ -180,6 +192,10 @@ class MainActivity : ComponentActivity(), OrientationTracker.Listener, LocationT
                 // The page applies the system font size itself (KC.app fontScale -> CSS --tz), so the
                 // layout scales text without overflowing; WebView's own text zoom would double it.
                 textZoom = 100
+            }
+            // The page draws both themes itself; never let WebView darken it on its own.
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, false)
             }
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -242,6 +258,59 @@ class MainActivity : ComponentActivity(), OrientationTracker.Listener, LocationT
 
         @JavascriptInterface
         fun version(): String = versionName
+
+        /** Read synchronously by the page before its first paint. */
+        @JavascriptInterface
+        fun isDarkTheme(): Boolean = isDark()
+
+        @JavascriptInterface
+        fun setThemeMode(mode: String) = runOnUiThread {
+            if (mode in THEME_MODES && mode != themeMode) {
+                prefs.edit().putString(PREF_THEME, mode).apply()
+                applyTheme()
+            }
+            pushAppState()
+        }
+    }
+
+    // ------------------------------------------------------------------ appearance
+
+    private val themeMode: String
+        get() = prefs.getString(PREF_THEME, THEME_SYSTEM)?.takeIf { it in THEME_MODES } ?: THEME_SYSTEM
+
+    private fun systemIsDark() =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    private fun isDark() = when (themeMode) {
+        THEME_DARK -> true
+        THEME_LIGHT -> false
+        else -> systemIsDark()
+    }
+
+    private fun themeBackground() = if (isDark()) BACKGROUND_DARK else BACKGROUND_LIGHT
+
+    /** Transparent system bars with light icons on the dark theme and dark icons on the light one. */
+    private fun applySystemBars() {
+        if (isDark()) {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            )
+        } else {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                // Android 7 cannot draw dark navigation icons: keep its white icons on a dim scrim.
+                navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, NAV_SCRIM_LEGACY),
+            )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+    }
+
+    private fun applyTheme() {
+        applySystemBars()
+        val background = themeBackground()
+        window.setBackgroundDrawable(ColorDrawable(background))
+        if (::webView.isInitialized) webView.setBackgroundColor(background)
     }
 
     // ------------------------------------------------------------------ permissions & settings
@@ -344,6 +413,9 @@ class MainActivity : ComponentActivity(), OrientationTracker.Listener, LocationT
             .put("sensor", orientation.mode.id)
             .put("version", versionName)
             .put("fontScale", resources.configuration.fontScale.toDouble())
+            .put("themeMode", themeMode)
+            .put("systemDark", systemIsDark())
+            .put("dark", isDark())
         js("KC.app($json)")
     }
 
@@ -367,6 +439,13 @@ class MainActivity : ComponentActivity(), OrientationTracker.Listener, LocationT
         const val START_URL = "https://appassets.androidplatform.net/assets/index.html"
         const val PREF_ASKED_LOCATION = "askedLocation"
         const val MIN_PUSH_INTERVAL_NANOS = 15_000_000L
-        val BACKGROUND = Color.rgb(5, 7, 13)
+        const val PREF_THEME = "themeMode"
+        const val THEME_DARK = "dark"
+        const val THEME_LIGHT = "light"
+        const val THEME_SYSTEM = "system"
+        val THEME_MODES = setOf(THEME_DARK, THEME_LIGHT, THEME_SYSTEM)
+        val BACKGROUND_DARK = Color.rgb(5, 7, 13)
+        val BACKGROUND_LIGHT = Color.rgb(239, 231, 216)
+        val NAV_SCRIM_LEGACY = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }
