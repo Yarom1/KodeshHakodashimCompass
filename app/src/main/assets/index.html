@@ -84,6 +84,13 @@
     <div id="stage" role="img" aria-label="מצפן">
       <div id="gimbal">
         <div id="face"><svg id="faceSvg" viewBox="0 0 1000 1000" aria-hidden="true"></svg></div>
+        <!-- guidance arc: from the fixed top marker to the target, along the shorter side -->
+        <div id="arc" aria-hidden="true">
+          <svg viewBox="0 0 1000 1000">
+            <path class="arc-glow" id="arcGlow"/>
+            <path class="arc-line" id="arcLine"/>
+          </svg>
+        </div>
         <div id="cardinals" aria-hidden="true">
           <span class="cardinal north" data-angle="0">צ</span>
           <span class="cardinal" data-angle="90">מז</span>

@@ -23,6 +23,7 @@
     root: document.documentElement,
     app: $('app'), stageWrap: $('stageWrap'), stage: $('stage'), gimbal: $('gimbal'), face: $('face'),
     faceSvg: $('faceSvg'), needle: $('needle'), target: $('target'), beam: $('beam'), glow: $('glow'),
+    arc: $('arc'), arcLine: $('arcLine'), arcGlow: $('arcGlow'),
     flash: $('flash'), sky: $('sky'),
     guideMain: $('guideMain'), guideText: $('guideText'), guideIcon: $('guideIcon'), guideSub: $('guideSub'),
     gpsChip: $('gpsChip'), gpsText: $('gpsText'),
@@ -336,6 +337,7 @@
       el.beam.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) rotateX(-90deg)';
       el.beam.style.opacity = (lift * 0.85).toFixed(3);
       updateTargetState(rel);
+      updateArc(rel);
       var prox = 1 - Math.min(Math.abs(rel), 120) / 120;
       el.glow.style.opacity = (state.onTarget ? 0.95 : 0.16 + 0.55 * prox * prox * prox).toFixed(3);
     }
@@ -355,6 +357,30 @@
     refreshGuide();
     updateHint(tilt);
     if (settings.diag && (state.frames++ % 6 === 0)) renderDiag();
+  }
+
+  // Guidance arc: from the fixed top marker (where you face) to the target, along the shorter
+  // side of the ring. It shrinks as you turn towards the target and fades out on arrival.
+  var R_ARC = 388;          // just outside the bezel, ending right under the menorah badge
+  var arcSide = 0;          // +1: drawn clockwise (target on the right), -1: counter-clockwise
+  var arcDrawn = '';
+  function updateArc(rel) {
+    var cw = G.norm360(rel); // clockwise distance from "ahead" to the target, 0..360
+    // Switch halves only 10° past "directly behind", so a shaking hand cannot make it flicker.
+    if (arcSide === 0) arcSide = cw <= 180 ? 1 : -1;
+    else if (arcSide === 1 && cw > 190) arcSide = -1;
+    else if (arcSide === -1 && cw < 170) arcSide = 1;
+    var span = arcSide === 1 ? cw : 360 - cw;
+    var hide = state.onTarget || span < 0.3;
+    el.arc.classList.toggle('off', hide);
+    if (hide) return;
+    var end = polar(R_ARC, arcSide * span);
+    var d = 'M500 ' + (500 - R_ARC) + 'A' + R_ARC + ' ' + R_ARC + ' 0 ' + (span > 180 ? 1 : 0) + ' ' +
+      (arcSide === 1 ? 1 : 0) + ' ' + f1(end[0]) + ' ' + f1(end[1]);
+    if (d === arcDrawn) return;
+    arcDrawn = d;
+    el.arcLine.setAttribute('d', d);
+    el.arcGlow.setAttribute('d', d);
   }
 
   function updateTargetState(rel) {
@@ -713,7 +739,7 @@
     /** For tests and diagnostics. */
     debug: function () {
       return {
-        shown: state.shown, onTarget: state.onTarget, frozen: state.frozen, arrived: state.arrived,
+        shown: state.shown, onTarget: state.onTarget, arc: { side: arcSide, path: arcDrawn, hidden: el.arc.classList.contains('off') }, frozen: state.frozen, arrived: state.arrived,
         target: state.target, banner: state.banner, size: state.size, guide: lastGuideKey,
         notice: el.notice.hidden ? null : el.noticeTitle.textContent
       };
