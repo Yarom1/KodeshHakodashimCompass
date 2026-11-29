@@ -454,6 +454,112 @@ svg { display: block; }
 }
 #app.on-target #beam { background: linear-gradient(to top, rgba(var(--beam-ok-rgb), 0.8), rgba(var(--beam-ok-rgb), 0.2) 55%, rgba(var(--beam-ok-rgb), 0)); }
 
+/* ===================================================================== map view */
+.map-view {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 1;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  box-shadow: var(--card-shadow);
+  background: var(--bg-0);
+}
+/* stronger than MapLibre's own ".maplibregl-map { position: relative }", which loads later */
+.map-view > .map-canvas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.map-canvas .maplibregl-canvas { outline: none; }
+#stage { z-index: 2; }
+#app.view-map #stage { display: none; }
+#app.view-map #hint, #app.view-combined #hint { display: none; }
+/* combined: the dial turns see-through over the map */
+#app.view-combined { --disc-a-op: 0.42; --disc-b-op: 0.5; --disc-c-op: 0.62; }
+#app.view-combined .map-ctrl, #app.view-combined .map-badge, #app.view-combined .map-badge-label { display: none; }
+.map-me, .map-beam, .map-badge, .map-badge-label {
+  position: absolute; top: 0; left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.map-me {
+  width: 20px; height: 20px; margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  background: var(--gold-1);
+  border: 3px solid var(--bg-0);
+  box-shadow: 0 0 0 7px rgba(var(--beam-rgb), 0.22), 0 2px 8px rgba(0, 0, 0, 0.35);
+  z-index: 3;
+}
+.map-beam {
+  width: 200px; height: 200px; margin: -100px 0 0 -100px;
+  background: conic-gradient(from -24deg, rgba(var(--beam-rgb), 0.55) 0deg, rgba(var(--beam-rgb), 0.55) 48deg, transparent 48deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 30%, transparent 50%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 30%, transparent 50%);
+  z-index: 2;
+}
+.map-badge { width: 44px; height: 44px; margin: -22px 0 0 -22px; z-index: 4; }
+.map-badge-label {
+  z-index: 4;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--card-shadow);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+.map-ctrl { position: absolute; top: 10px; left: 10px; z-index: 5; display: flex; gap: 8px; align-items: center; direction: ltr; }
+.map-zoom { position: absolute; bottom: 28px; left: 10px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
+.map-btn {
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card-bg);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--card-shadow);
+  color: var(--ink-2);
+  font-size: 22px;
+  line-height: 1;
+}
+.map-btn svg { width: 32px; height: 32px; }
+.map-btn:active, .map-pill:active { transform: scale(0.94); }
+.map-pill {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  display: flex; align-items: center; gap: 6px;
+  direction: rtl;
+  background: var(--card-bg);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--card-shadow);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--gold-1);
+}
+.map-pill svg { width: 15px; height: 15px; }
+.map-offline {
+  position: absolute; top: 62px; right: 10px; z-index: 5;
+  max-width: 70%;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--banner-bg);
+  border: 1px solid var(--banner-border);
+  color: var(--warn);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+}
+.map-attrib {
+  position: absolute; bottom: 5px; right: 8px; z-index: 5;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--card-bg);
+  font-size: 9.5px;
+  color: var(--ink-3);
+  pointer-events: none;
+  direction: ltr;
+}
+.view-switch { margin: 8px 0 0; }
+.view-switch span { min-height: 42px; }
+.sheet-body .credits { font-size: var(--fs-2xs); color: var(--ink-3); }
+
 /* ===================================================================== banner */
 .banner {
   position: absolute; top: 2px; left: 50%;

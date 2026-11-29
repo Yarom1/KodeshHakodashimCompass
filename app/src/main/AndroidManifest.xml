@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Only the map view uses the network (map tiles); the compass itself works offline. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
 
     <!-- Used when present; the app explains what is missing on devices without them. -->
     <uses-feature android:name="android.hardware.sensor.compass" android:required="false"/>

@@ -40,7 +40,11 @@
     optHaptics: $('optHaptics'), optDiag: $('optDiag'), appVersion: $('appVersion'),
     enterMinus: $('enterMinus'), enterPlus: $('enterPlus'), enterValue: $('enterValue'), enterRec: $('enterRec'),
     exitMinus: $('exitMinus'), exitPlus: $('exitPlus'), exitValue: $('exitValue'), exitRec: $('exitRec'),
-    enterRecValue: $('enterRecValue'), exitRecValue: $('exitRecValue'), thresholdReset: $('thresholdReset')
+    enterRecValue: $('enterRecValue'), exitRecValue: $('exitRecValue'), thresholdReset: $('thresholdReset'),
+    mapView: $('mapView'), mapCanvas: $('mapCanvas'), mapBeam: $('mapBeam'), mapMe: $('mapMe'), mapBadge: $('mapBadge'),
+    mapBadgeLabel: $('mapBadgeLabel'), mapNorth: $('mapNorth'), mapNeedle: $('mapNeedle'), mapModePill: $('mapModePill'),
+    mapModeIcon: $('mapModeIcon'), mapModeText: $('mapModeText'), mapZoomIn: $('mapZoomIn'), mapZoomOut: $('mapZoomOut'),
+    mapOffline: $('mapOffline'), mapError: $('mapError')
   };
   var cardinals = [].slice.call(document.querySelectorAll('.cardinal')).map(function (node) {
     return { node: node, angle: parseFloat(node.getAttribute('data-angle')) };
@@ -56,11 +60,14 @@
 
   // ------------------------------------------------------------------ settings (per-device conveniences)
   // "On target" thresholds start at the recommended values (G.THRESHOLDS) until the user changes them.
-  var settings = { haptics: true, diag: false, enterDeg: G.THRESHOLDS.enter, exitDeg: G.THRESHOLDS.exit };
+  var settings = { haptics: true, diag: false, enterDeg: G.THRESHOLDS.enter, exitDeg: G.THRESHOLDS.exit,
+    view: 'compass', mapNorthUp: false };
   try {
     var saved = JSON.parse(window.localStorage.getItem('kc.settings') || '{}');
     if (typeof saved.haptics === 'boolean') settings.haptics = saved.haptics;
     if (typeof saved.diag === 'boolean') settings.diag = saved.diag;
+    if (saved.view === 'map' || saved.view === 'combined') settings.view = saved.view;
+    if (typeof saved.mapNorthUp === 'boolean') settings.mapNorthUp = saved.mapNorthUp;
     var th = G.sanitizeThresholds(saved.enterDeg, saved.exitDeg);
     settings.enterDeg = th.enter;
     settings.exitDeg = th.exit;
@@ -162,6 +169,7 @@
     el.app.classList.remove('no-location');
     el.app.classList.toggle('arrived', state.arrived);
     updateZone(true);
+    if (window.KCMap && KCMap.isMounted()) KCMap.setPositions([l.lng, l.lat], [TARGET_LNG, TARGET_LAT], d);
     updateLocationTexts();
     updateChip();
     updateNotice();
@@ -301,6 +309,7 @@
     theme.dark = !!dark;
     el.root.setAttribute('data-theme', theme.dark ? 'dark' : 'light');
     paintSky();
+    if (window.KCMap && KCMap.isMounted()) KCMap.setTheme(theme.dark);
     syncThemeControl();
   }
 
@@ -350,6 +359,7 @@
       state.size = size;
       el.root.style.setProperty('--S', size + 'px');
     }
+    if (settings.view !== 'compass' && window.KCMap && KCMap.isMounted()) KCMap.resize();
     var s = el.stage.getBoundingClientRect();
     var cy = (s.top + s.height / 2) / Math.max(1, window.innerHeight) * 100;
     el.root.style.setProperty('--glow-y', cy.toFixed(1) + '%');
@@ -409,6 +419,17 @@
       el.glow.style.opacity = (state.onTarget ? 0.95 : 0.16 + 0.55 * prox * prox * prox).toFixed(3);
     }
 
+    if (settings.view !== 'compass' && window.KCMap && KCMap.isMounted()) {
+      var northUp = settings.view === 'map' && settings.mapNorthUp;
+      KCMap.frame({
+        heading: h,
+        bearing: state.target ? state.target.bearing : 0,
+        northUp: northUp,
+        pitch: northUp ? 0 : vis,
+        combined: settings.view === 'combined'
+      });
+    }
+
     state.shown.h = G.norm360(h);
     state.shown.tilt = tilt;
     state.shown.roll = roll;
@@ -457,6 +478,7 @@
     if (on === state.onTarget) return;
     state.onTarget = on;
     el.app.classList.toggle('on-target', on);
+    if (window.KCMap) KCMap.setOnTarget(on);
     if (on) {
       el.flash.classList.remove('go');
       void el.flash.offsetWidth; // restart the animation
@@ -499,7 +521,9 @@
     if (state.onTarget) return { key: 'on', icon: 'i-check', main: 'מכוון לקודש הקודשים', sub: 'זה הכיוון לתפילה' };
     var deg = Math.round(Math.abs(rel));
     var right = rel > 0;
-    var sub = deg > 150 ? 'היעד מאחוריכם' : deg <= 15 ? 'עוד קצת…' : 'סובבו עד שהמנורה תגיע לסימון העליון';
+    var how = settings.view !== 'map' ? 'סובבו עד שהמנורה תגיע לסימון העליון'
+      : settings.mapNorthUp ? 'סובבו עד שהאלומה תכוון אל הקו הזהוב' : 'סובבו עד שהקו הזהוב יעמוד ישר למעלה';
+    var sub = deg > 150 ? 'היעד מאחוריכם' : deg <= 15 ? 'עוד קצת…' : how;
     return { key: 'turn' + right + deg + sub, icon: right ? 'i-cw' : 'i-ccw', main: (right ? 'סובבו ימינה ' : 'סובבו שמאלה ') + G.ltr(deg + '°'), sub: sub };
   }
 
@@ -713,6 +737,69 @@
     renderThresholds();
   }
 
+  // ------------------------------------------------------------------ views: compass / map / combined
+  var viewInputs = [].slice.call(document.querySelectorAll('input[name="view"]'));
+  var mapFailed = false;
+
+  function setView(v, persist) {
+    settings.view = v;
+    if (persist) saveSettings();
+    el.app.classList.remove('view-compass', 'view-map', 'view-combined');
+    el.app.classList.add('view-' + v);
+    viewInputs.forEach(function (i) { i.checked = i.value === v; });
+    el.mapView.hidden = v === 'compass';
+    if (v !== 'compass') openMap();
+    updateMapMode();
+    lastGuideKey = '';
+    refreshGuide();
+    layout();
+  }
+
+  function openMap() {
+    if (mapFailed || !window.KCMap) return;
+    if (KCMap.isMounted()) { KCMap.resize(); return; }
+    KCMap.ensure(function (ok) {
+      var mounted = ok && KCMap.mount({
+        canvas: el.mapCanvas, beam: el.mapBeam, me: el.mapMe, badge: el.mapBadge, badgeLabel: el.mapBadgeLabel,
+        north: el.mapNorth, needle: el.mapNeedle, pill: el.mapModePill, zoomIn: el.mapZoomIn, zoomOut: el.mapZoomOut,
+        offline: el.mapOffline
+      }, { dark: theme.dark, onToggleNorth: toggleNorthUp });
+      if (!mounted) {
+        mapFailed = true;
+        el.mapError.hidden = false;
+        return;
+      }
+      if (state.loc && state.target) {
+        KCMap.setPositions([state.loc.lng, state.loc.lat], [TARGET_LNG, TARGET_LAT], state.target.distanceKm);
+      }
+      KCMap.setOnTarget(state.onTarget);
+      KCMap.resize();
+    });
+  }
+
+  function toggleNorthUp() {
+    callNative('vibrate', 'tick');
+    settings.mapNorthUp = !settings.mapNorthUp;
+    saveSettings();
+    updateMapMode();
+    lastGuideKey = '';
+    refreshGuide();
+  }
+
+  function updateMapMode() {
+    el.mapModeIcon.setAttribute('href', settings.mapNorthUp ? '#i-compass' : '#i-cw');
+    setText(el.mapModeText, settings.mapNorthUp ? 'צפון למעלה' : 'מסתובבת עם המצפן');
+  }
+
+  function bindViews() {
+    viewInputs.forEach(function (input) {
+      input.addEventListener('change', function () {
+        if (input.checked) { callNative('vibrate', 'tick'); setView(input.value, true); }
+      });
+    });
+    setView(settings.view, false);
+  }
+
   // ------------------------------------------------------------------ sheet
   var sheetTimer = 0;
   function openSheet() {
@@ -745,6 +832,7 @@
     });
     bindThresholds();
     bindTheme();
+    bindViews();
     el.optHaptics.checked = settings.haptics;
     el.optDiag.checked = settings.diag;
     el.diag.hidden = !settings.diag;
@@ -807,6 +895,7 @@
     /** For tests and diagnostics. */
     debug: function () {
       return {
+        view: settings.view, mapNorthUp: settings.mapNorthUp, map: window.KCMap ? KCMap.debug() : null,
         shown: state.shown, onTarget: state.onTarget, theme: { mode: theme.mode, dark: theme.dark, systemDark: theme.systemDark }, arc: { side: arcSide, path: arcDrawn, hidden: el.arc.classList.contains('off') }, frozen: state.frozen, arrived: state.arrived,
         target: state.target, banner: state.banner, size: state.size, guide: lastGuideKey,
         notice: el.notice.hidden ? null : el.noticeTitle.textContent

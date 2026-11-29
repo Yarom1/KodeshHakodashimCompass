@@ -59,6 +59,9 @@
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></symbol>
     <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 5.5l2.4 6.5h-4.8z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M9.6 12l2.4 6.5 2.4-6.5"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5l-5.5 2.5-6-2.5-5.5 2.5z"/><path stroke="currentColor" stroke-width="2" d="M9 4v13.5M15 6.5V20"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3.5l8.5 4.5-8.5 4.5-8.5-4.5z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></symbol>
     <symbol id="i-phone-up" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="15" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 21h16"/></symbol>
   </defs>
 </svg>
@@ -100,6 +103,27 @@
       <button class="banner-close" id="bannerClose" type="button" aria-label="הסתרת ההודעה"><svg><use href="#i-close"/></svg></button>
     </div>
 
+    <div id="mapView" class="map-view" hidden>
+      <div id="mapCanvas" class="map-canvas"></div>
+      <div id="mapBeam" class="map-beam" aria-hidden="true"></div>
+      <div id="mapMe" class="map-me" aria-hidden="true"></div>
+      <div id="mapBadge" class="map-badge" aria-hidden="true"><div class="badge"><svg><use href="#i-menorah"/></svg></div></div>
+      <div id="mapBadgeLabel" class="map-badge-label" aria-hidden="true"></div>
+      <div class="map-ctrl">
+        <button id="mapNorth" class="map-btn" type="button" aria-label="החלפה בין מפה מסתובבת לצפון למעלה">
+          <svg viewBox="0 0 40 40"><g id="mapNeedle"><path d="M20 4 L25.5 20 L14.5 20 Z" fill="var(--north)"/><path d="M20 36 L25.5 20 L14.5 20 Z" fill="var(--ink-4)"/><circle cx="20" cy="20" r="2.4" fill="var(--ink-2)"/></g></svg>
+        </button>
+        <button id="mapModePill" class="map-pill" type="button"><svg aria-hidden="true"><use id="mapModeIcon" href="#i-cw"/></svg><span id="mapModeText">מסתובבת עם המצפן</span></button>
+      </div>
+      <div class="map-zoom">
+        <button id="mapZoomIn" class="map-btn" type="button" aria-label="הגדלה">+</button>
+        <button id="mapZoomOut" class="map-btn" type="button" aria-label="הקטנה">−</button>
+      </div>
+      <div id="mapOffline" class="map-offline" hidden>אין חיבור לאינטרנט · מוצגת מפה בסיסית</div>
+      <div id="mapError" class="map-offline" hidden>המפה לא נתמכת במכשיר הזה</div>
+      <div class="map-attrib">© OpenStreetMap · OpenMapTiles · OpenFreeMap</div>
+    </div>
+
     <div id="stage" role="img" aria-label="מצפן">
       <div id="gimbal">
         <div id="face"><svg id="faceSvg" viewBox="0 0 1000 1000" aria-hidden="true"></svg></div>
@@ -138,6 +162,12 @@
       </div>
     </div>
   </section>
+
+  <div class="segmented view-switch" role="radiogroup" aria-label="תצוגה">
+    <label><input type="radio" name="view" value="compass"><span><svg aria-hidden="true"><use href="#i-compass"/></svg>מצפן</span></label>
+    <label><input type="radio" name="view" value="map"><span><svg aria-hidden="true"><use href="#i-map"/></svg>מפה</span></label>
+    <label><input type="radio" name="view" value="combined"><span><svg aria-hidden="true"><use href="#i-layers"/></svg>משולב</span></label>
+  </div>
 
   <section id="stats" aria-label="נתונים">
     <div class="stat">
@@ -259,12 +289,15 @@
       <p class="source">על פי ברכות ל ע״א ושולחן ערוך אורח חיים צד, א: המתפלל בחוץ לארץ מכוון את לבו כנגד ארץ ישראל, בארץ ישראל — כנגד ירושלים, בירושלים — כנגד בית המקדש, ובמקדש — כנגד בית קודשי הקודשים.</p>
 
       <h2>פרטיות</h2>
-      <p>האפליקציה פועלת ללא חיבור לאינטרנט. המיקום משמש רק לחישוב הכיוון — הוא אינו נשמר ואינו נשלח לשום מקום.</p>
+      <p>המצפן פועל בלי אינטרנט. המיקום משמש רק לחישוב הכיוון — הוא אינו נשמר ואינו נשלח לשום מקום.</p>
+      <p>רק בתצוגת מפה האפליקציה מתחברת לאינטרנט, כדי להוריד משרת המפות (OpenFreeMap) את תמונות האזור המוצג. כך השרת יכול לדעת איזה אזור מוצג על המסך. בלי חיבור מוצגת מפה בסיסית שמובנית באפליקציה.</p>
+      <p class="credits">מפות: © OpenStreetMap, © OpenMapTiles, OpenFreeMap · מפת בסיס: Natural Earth · מנוע: MapLibre</p>
     </div>
   </div>
 </div>
 
 <script src="geo.js"></script>
+<script src="map.js"></script>
 <script src="compass.js"></script>
 </body>
 </html>
