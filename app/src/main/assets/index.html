@@ -179,6 +179,38 @@
         <span class="toggle-switch" aria-hidden="true"></span>
       </label>
 
+      <h2>רמת דיוק</h2>
+      <p class="section-note">כמה אפשר לסטות מהכיוון המדויק ועדיין לקבל "מכוון". מספר קטן יותר דורש כיוון מדויק יותר.</p>
+      <div class="setting-row">
+        <span class="toggle-text">
+          <span class="toggle-title">סף כניסה</span>
+          <span class="toggle-desc">המסך נהיה ירוק ורוטט כשהסטייה קטנה מזו · מומלץ <span id="enterRecValue"></span></span>
+        </span>
+        <div class="stepper" role="group" aria-label="סף כניסה">
+          <button type="button" class="stepper-btn" id="enterMinus" aria-label="הקטנת סף הכניסה">−</button>
+          <div class="stepper-value">
+            <span class="stepper-num" id="enterValue" aria-live="polite"></span>
+            <span class="rec-tag" id="enterRec">מומלץ</span>
+          </div>
+          <button type="button" class="stepper-btn" id="enterPlus" aria-label="הגדלת סף הכניסה">+</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="toggle-text">
+          <span class="toggle-title">סף יציאה</span>
+          <span class="toggle-desc">נשאר ירוק עד הסטייה הזו, כדי שרעידת יד לא תגרום להבהוב · מומלץ <span id="exitRecValue"></span></span>
+        </span>
+        <div class="stepper" role="group" aria-label="סף יציאה">
+          <button type="button" class="stepper-btn" id="exitMinus" aria-label="הקטנת סף היציאה">−</button>
+          <div class="stepper-value">
+            <span class="stepper-num" id="exitValue" aria-live="polite"></span>
+            <span class="rec-tag" id="exitRec">מומלץ</span>
+          </div>
+          <button type="button" class="stepper-btn" id="exitPlus" aria-label="הגדלת סף היציאה">+</button>
+        </div>
+      </div>
+      <button type="button" class="link-btn" id="thresholdReset" hidden>חזרה לערכים המומלצים</button>
+
       <h2>לדיוק מרבי</h2>
       <ul class="tips">
         <li><svg><use href="#i-infinity"/></svg><span><b>כיול</b> — הזיזו את הטלפון באוויר בתנועת ∞ (שמונה שוכבת) כמה פעמים, עד שהאזהרה נעלמת.</span></li>

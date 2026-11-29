@@ -74,6 +74,25 @@ test('distance and accuracy formatting', () => {
   assert.equal(G.formatAccuracy(-1), '');
 });
 
+test('on-target thresholds: recommended defaults and validation', () => {
+  // The recommended values are the defaults, also for missing or corrupt stored settings.
+  assert.deepEqual(G.THRESHOLDS.enter, 4);
+  assert.deepEqual(G.THRESHOLDS.exit, 6.5);
+  assert.deepEqual(G.sanitizeThresholds(undefined, undefined), { enter: 4, exit: 6.5 });
+  assert.deepEqual(G.sanitizeThresholds('x', null), { enter: 4, exit: 6.5 });
+  assert.deepEqual(G.sanitizeThresholds(NaN, Infinity), { enter: 4, exit: 6.5 });
+  // Kept in range and on the 0.5° grid.
+  assert.deepEqual(G.sanitizeThresholds(0, 0), { enter: 1, exit: 1.5 });
+  assert.deepEqual(G.sanitizeThresholds(20, 30), { enter: 10, exit: 15 });
+  assert.deepEqual(G.sanitizeThresholds(3.3, 7.26), { enter: 3.5, exit: 7.5 });
+  // Exit always stays above entry, so the state cannot flicker.
+  assert.deepEqual(G.sanitizeThresholds(5, 5), { enter: 5, exit: 5.5 });
+  assert.deepEqual(G.sanitizeThresholds(8, 2), { enter: 8, exit: 8.5 });
+  assert.deepEqual(G.sanitizeThresholds(2, 9), { enter: 2, exit: 9 });
+  assert.equal(G.formatDeg(4), '⁦4°⁩');
+  assert.equal(G.formatDeg(6.5), '⁦6.5°⁩');
+});
+
 test('1€ filter: still at rest, follows motion quickly', () => {
   const f = new G.OneEuro(0.9, 0.045, 2.0);
   let t = 0;

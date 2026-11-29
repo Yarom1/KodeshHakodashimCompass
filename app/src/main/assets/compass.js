@@ -11,8 +11,6 @@
   var TARGET_LAT = 31.7779;
   var TARGET_LNG = 35.2354;
 
-  var ENTER_DEG = 4;        // enter "on target" within ±4°
-  var EXIT_DEG = 6.5;       // ...and leave it only beyond ±6.5° (no flicker at the edge)
   var MAX_TILT_VIS = 55;    // how far the dial tilts back in 3-D when the phone is held up
   var Q_FREEZE = 0.12;      // heading quality below which the phone is held in a meaningless way
   var Q_RESUME = 0.2;
@@ -38,7 +36,10 @@
     hint: $('hint'), hintIcon: $('hintIcon'), hintText: $('hintText'),
     diag: $('diag'), announcer: $('announcer'),
     sheet: $('sheet'), sheetBackdrop: $('sheetBackdrop'), sheetClose: $('sheetClose'), menuBtn: $('menuBtn'),
-    optHaptics: $('optHaptics'), optDiag: $('optDiag'), appVersion: $('appVersion')
+    optHaptics: $('optHaptics'), optDiag: $('optDiag'), appVersion: $('appVersion'),
+    enterMinus: $('enterMinus'), enterPlus: $('enterPlus'), enterValue: $('enterValue'), enterRec: $('enterRec'),
+    exitMinus: $('exitMinus'), exitPlus: $('exitPlus'), exitValue: $('exitValue'), exitRec: $('exitRec'),
+    enterRecValue: $('enterRecValue'), exitRecValue: $('exitRecValue'), thresholdReset: $('thresholdReset')
   };
   var cardinals = [].slice.call(document.querySelectorAll('.cardinal')).map(function (node) {
     return { node: node, angle: parseFloat(node.getAttribute('data-angle')) };
@@ -53,11 +54,15 @@
   }
 
   // ------------------------------------------------------------------ settings (per-device conveniences)
-  var settings = { haptics: true, diag: false };
+  // "On target" thresholds start at the recommended values (G.THRESHOLDS) until the user changes them.
+  var settings = { haptics: true, diag: false, enterDeg: G.THRESHOLDS.enter, exitDeg: G.THRESHOLDS.exit };
   try {
     var saved = JSON.parse(window.localStorage.getItem('kc.settings') || '{}');
     if (typeof saved.haptics === 'boolean') settings.haptics = saved.haptics;
     if (typeof saved.diag === 'boolean') settings.diag = saved.diag;
+    var th = G.sanitizeThresholds(saved.enterDeg, saved.exitDeg);
+    settings.enterDeg = th.enter;
+    settings.exitDeg = th.exit;
   } catch (e) { /* storage unavailable: defaults */ }
   function saveSettings() {
     try { window.localStorage.setItem('kc.settings', JSON.stringify(settings)); } catch (e) { /* ignore */ }
@@ -219,10 +224,11 @@
     p.push('<circle class="f-disc" cx="500" cy="500" r="372"/>');
     p.push('<circle class="f-bezel" cx="500" cy="500" r="372"/>');
     p.push('<circle class="f-inner" cx="500" cy="500" r="262"/>');
-    // Target zone (±ENTER_DEG around the bearing); rotated into place by updateZone().
-    var z0 = polar(344, -ENTER_DEG), z1 = polar(344, ENTER_DEG);
-    var e0a = polar(320, -ENTER_DEG), e0b = polar(368, -ENTER_DEG);
-    var e1a = polar(320, ENTER_DEG), e1b = polar(368, ENTER_DEG);
+    // Target zone (± entry threshold around the bearing); rotated into place by updateZone().
+    var zr = settings.enterDeg;
+    var z0 = polar(344, -zr), z1 = polar(344, zr);
+    var e0a = polar(320, -zr), e0b = polar(368, -zr);
+    var e1a = polar(320, zr), e1b = polar(368, zr);
     p.push('<g id="zone">' +
       '<path class="f-zone" d="M' + f1(z0[0]) + ' ' + f1(z0[1]) + 'A344 344 0 0 1 ' + f1(z1[0]) + ' ' + f1(z1[1]) + '"/>' +
       '<path class="f-zone-edge" d="M' + f1(e0a[0]) + ' ' + f1(e0a[1]) + 'L' + f1(e0b[0]) + ' ' + f1(e0b[1]) +
@@ -353,7 +359,7 @@
 
   function updateTargetState(rel) {
     var abs = Math.abs(rel);
-    var on = state.onTarget ? abs <= EXIT_DEG : abs <= ENTER_DEG;
+    var on = state.onTarget ? abs <= settings.exitDeg : abs <= settings.enterDeg;
     if (state.frozen || state.arrived || state.app.sensor === 'none') on = false;
     if (on === state.onTarget) return;
     state.onTarget = on;
@@ -566,11 +572,53 @@
       'target  ' + (t ? pad(t.bearing, 6, 1) + '°  rel ' + (sh.rel === null ? '-' : sh.rel.toFixed(1)) + '°  ' + t.distanceKm.toFixed(2) + ' km' : '-'),
       'sensor  ' + s.mode + '  magAcc ' + s.magAccuracy + '  field ' + s.field + 'µT  hAcc ' + s.headingAccuracy + '°',
       'gps     ' + (l ? l.lat.toFixed(5) + ',' + l.lng.toFixed(5) + ' ±' + l.accuracy + 'm ' + Math.round(l.age / 1000) + 's ' + l.provider + (l.precise ? '' : ' approx') : '-'),
-      'fps     ' + state.fps + '   3d ' + sh.vis.toFixed(0) + '°'
+      'fps     ' + state.fps + '   3d ' + sh.vis.toFixed(0) + '°   zone ±' + settings.enterDeg + '/' + settings.exitDeg + '°'
     ];
     el.diag.textContent = lines.join('\n');
   }
   function pad(v, w, d) { var s = (v === null || v === undefined) ? '-' : v.toFixed(d); while (s.length < w) s = ' ' + s; return s; }
+
+  // ------------------------------------------------------------------ precision settings
+  function setThresholds(enter, exit) {
+    var t = G.sanitizeThresholds(enter, exit);
+    var changed = t.enter !== settings.enterDeg || t.exit !== settings.exitDeg;
+    settings.enterDeg = t.enter;
+    settings.exitDeg = t.exit;
+    if (changed) {
+      saveSettings();
+      buildFace();      // the highlighted zone on the ring follows the entry threshold
+      updateZone(true);
+    }
+    renderThresholds();
+  }
+
+  function renderThresholds() {
+    var T = G.THRESHOLDS;
+    setText(el.enterValue, G.formatDeg(settings.enterDeg));
+    setText(el.exitValue, G.formatDeg(settings.exitDeg));
+    el.enterRec.classList.toggle('show', settings.enterDeg === T.enter);
+    el.exitRec.classList.toggle('show', settings.exitDeg === T.exit);
+    el.enterMinus.disabled = settings.enterDeg <= T.minEnter;
+    el.enterPlus.disabled = settings.enterDeg >= T.maxEnter;
+    el.exitMinus.disabled = settings.exitDeg <= settings.enterDeg + T.gap;
+    el.exitPlus.disabled = settings.exitDeg >= T.maxExit;
+    el.thresholdReset.hidden = settings.enterDeg === T.enter && settings.exitDeg === T.exit;
+  }
+
+  function bindThresholds() {
+    var T = G.THRESHOLDS;
+    setText(el.enterRecValue, G.formatDeg(T.enter));
+    setText(el.exitRecValue, G.formatDeg(T.exit));
+    function on(button, fn) {
+      button.addEventListener('click', function () { callNative('vibrate', 'tick'); fn(); });
+    }
+    on(el.enterMinus, function () { setThresholds(settings.enterDeg - T.step, settings.exitDeg); });
+    on(el.enterPlus, function () { setThresholds(settings.enterDeg + T.step, settings.exitDeg); });
+    on(el.exitMinus, function () { setThresholds(settings.enterDeg, settings.exitDeg - T.step); });
+    on(el.exitPlus, function () { setThresholds(settings.enterDeg, settings.exitDeg + T.step); });
+    on(el.thresholdReset, function () { setThresholds(T.enter, T.exit); });
+    renderThresholds();
+  }
 
   // ------------------------------------------------------------------ sheet
   var sheetTimer = 0;
@@ -602,6 +650,7 @@
       state.banner = null;
       el.banner.hidden = true;
     });
+    bindThresholds();
     el.optHaptics.checked = settings.haptics;
     el.optDiag.checked = settings.diag;
     el.diag.hidden = !settings.diag;

@@ -69,7 +69,7 @@
    * Wraps a left-to-right run (numbers with ±, °, decimal points) in Unicode isolates so that it
    * keeps its order inside Hebrew text: "20°" instead of "°20", "±8" instead of "8±".
    */
-  function ltr(s) { return '⁦' + s + '⁩'; }
+  function ltr(s) { return '\u2066' + s + '\u2069'; }
 
   /** Location accuracy for display, e.g. '±12 מ׳' or '±2.5 ק״מ'. */
   function formatAccuracy(meters) {
@@ -79,6 +79,29 @@
   }
 
   function clamp(x, lo, hi) { return x < lo ? lo : x > hi ? hi : x; }
+
+  /**
+   * "On target" thresholds (degrees off the exact direction). The screen turns green when the
+   * deviation drops below `enter` and stays green until it exceeds `exit`; the gap keeps a shaking
+   * hand from flickering the state. The defaults are the recommended values.
+   */
+  var THRESHOLDS = { enter: 4, exit: 6.5, minEnter: 1, maxEnter: 10, maxExit: 15, step: 0.5, gap: 0.5 };
+
+  /** Valid thresholds from any (possibly stored, possibly corrupt) pair: in range, on the 0.5° grid, exit > enter. */
+  function sanitizeThresholds(enter, exit) {
+    var T = THRESHOLDS;
+    function ok(v) { return typeof v === 'number' && isFinite(v); }
+    function snap(v) { return Math.round(v / T.step) * T.step; }
+    var e = ok(enter) ? snap(clamp(enter, T.minEnter, T.maxEnter)) : T.enter;
+    var x = ok(exit) ? snap(clamp(exit, T.minEnter + T.gap, T.maxExit)) : T.exit;
+    if (x < e + T.gap) x = Math.min(T.maxExit, e + T.gap);
+    return { enter: e, exit: x };
+  }
+
+  /** Degrees for display inside Hebrew text: '4°', '6.5°'. */
+  function formatDeg(v) {
+    return ltr(String(Math.round(v * 10) / 10) + '°');
+  }
 
   function smoothstep(edge0, edge1, x) {
     var t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
@@ -146,6 +169,9 @@
     formatAccuracy: formatAccuracy,
     groupThousands: groupThousands,
     ltr: ltr,
+    THRESHOLDS: THRESHOLDS,
+    sanitizeThresholds: sanitizeThresholds,
+    formatDeg: formatDeg,
     clamp: clamp,
     smoothstep: smoothstep,
     OneEuro: OneEuro
